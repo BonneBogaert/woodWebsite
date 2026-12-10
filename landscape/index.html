@@ -52,6 +52,14 @@
 .surprise:hover{background:var(--ink);color:var(--card)}
 .surprise svg{width:16px;height:16px}
 .found{font:12px var(--mono);color:var(--signal);margin-top:-8px}
+.funk label{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:500}
+.funk output{font:13px var(--mono);color:var(--muted)}
+.funk input{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:6px 0 2px;cursor:pointer;--p:50%}
+.funk input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--signal) var(--p),var(--track) var(--p))}
+.funk input::-moz-range-track{height:4px;background:linear-gradient(to right,var(--signal) var(--p),var(--track) var(--p))}
+.funk input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;background:var(--card);border:2px solid var(--ink)}
+.funk input::-moz-range-thumb{width:16px;height:16px;background:var(--card);border:2px solid var(--ink);border-radius:0}
+.ends{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--faint)}
 .spec{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid rgba(26,23,20,.12);padding-top:14px;font:12px var(--mono);color:var(--muted)}
 .price{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid rgba(26,23,20,.12);padding-top:16px}
 .price b{font:300 40px/1 var(--sans);letter-spacing:-.03em}
@@ -125,6 +133,12 @@ details p{margin-top:10px;color:var(--muted);font-size:16px}
     <span id="where">–</span>
     <button class="surprise" id="surprise" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg>Surprise me</button>
   </div>
+  <div class="step"><span><b>3</b> · Relief</span></div>
+  <div class="funk">
+    <label for="goAccent">Accent <output id="goAccent_o"></output></label>
+    <input type="range" id="goAccent" min="0" max="100" step="1">
+    <div class="ends"><span>true to life</span><span>dramatic</span></div>
+  </div>
   <div class="spec"><span id="goSpec">–</span><span id="goRange">–</span></div>
   <div class="price"><b>€79</b><small>incl. VAT <span class="ph">placeholder</span><br>free shipping in Belgium <span class="ph">placeholder</span></small></div>
   <button class="buy" type="button" id="buy">Buy this landscape</button>
@@ -155,11 +169,11 @@ details p{margin-top:10px;color:var(--muted);font-size:16px}
 
 <section class="sec"><div class="wrap specs">
   <div><span class="label">Details</span><h2>Made on a CNC, finished by hand.</h2>
-    <p class="lede" style="margin-top:16px">We mill the terrain of your place from one solid board, then sand and oil it by hand. The highest point of your area stays at the surface, the lowest goes 15 mm deep.</p></div>
+    <p class="lede" style="margin-top:16px">We mill the terrain of your place from one solid board, then sand and oil it by hand. The highest point of your area stays at the surface, the lowest goes 17 mm deep, and Accent sharpens the ridges and deepens the valleys.</p></div>
   <dl>
     <dt>Wood</dt><dd>Solid oak <span class="ph">placeholder</span></dd>
     <dt>Sizes</dt><dd>Small Ø 200 mm · Medium Ø 300 mm</dd>
-    <dt>Thickness</dt><dd>25 mm, with up to 15 mm of relief</dd>
+    <dt>Thickness</dt><dd>23 mm, with up to 17 mm of relief</dd>
     <dt>Finish</dt><dd>Sanded and oiled by hand</dd>
     <dt>Hanging</dt><dd>Keyhole slot on the back, or stands on a shelf <span class="ph">placeholder</span></dd>
     <dt>Delivery</dt><dd>About two weeks <span class="ph">placeholder</span></dd>
@@ -171,7 +185,7 @@ details p{margin-top:10px;color:var(--muted);font-size:16px}
   <h2>Questions</h2>
   <div class="faq">
     <details><summary>Where does the height data come from?</summary><p>From open elevation data measured by satellites and surveys (the free terrain tiles on Amazon's open data registry, built from SRTM, GMTED, ETOPO1 and national surveys). It is detailed to a few metres in most places.</p></details>
-    <details><summary>Why does my flat area look hilly?</summary><p>Every piece uses the full 15 mm, from the highest to the lowest point in your area. In a flat place a few metres of difference become clearly visible, which is often the nicest part.</p></details>
+    <details><summary>Why does my flat area look hilly?</summary><p>Every piece uses the full 17 mm, from the highest to the lowest point in your area. In a flat place a few metres of difference become clearly visible, which is often the nicest part.</p></details>
     <details><summary>What happens to the sea?</summary><p>The sea stays flat at the lowest level, so coastlines and islands stand out sharply.</p></details>
     <details><summary>Will it look exactly like the render?</summary><p>The shape will. The wood brings its own grain and colour, so yours will be a little warmer and more alive than on screen.</p></details>
     <details><summary>Can I save my place?</summary><p>Your last place stays in this browser. Ordering will keep a copy of it with your order.</p></details>
