@@ -1,33 +1,43 @@
-/* Background: grain-like lines drifting along a slow flow field. Moving the pointer bends them, a press sends a ripple. */
+/* Background: long flowing lines, like grain in a board. They stay still and only lean
+   gently away from the pointer, settling back when it leaves. */
 (()=>{
   const c=document.getElementById("flow"); if(!c) return;
   const g=c.getContext("2d"), still=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let W=0,H=0,dp=1,ps=[],t=0,mx=-1e4,my=-1e4,ripples=[],run=true;
-  const N=()=>Math.round(Math.min(1100,W*H/(dp*dp)/1400));
-  const spawn=p=>{p.x=Math.random()*W;p.y=Math.random()*H;p.life=200+Math.random()*400;p.hot=Math.random()<.04;return p;};
-  function size(){dp=Math.min(1.5,devicePixelRatio||1);W=c.width=innerWidth*dp;H=c.height=innerHeight*dp;ps=Array.from({length:N()},()=>spawn({}));g.clearRect(0,0,W,H);if(still)for(let i=0;i<260;i++)step();}
-  const ang=(x,y)=>{const s=.0016/dp;return Math.sin(x*s+t*.0006)*1.6+Math.cos(y*s*1.3-t*.0004)*1.4+Math.sin((x+y)*s*.5+t*.0003)*.9;};
-  function step(){
-    t++;
-    g.globalCompositeOperation="destination-out";g.fillStyle="rgba(0,0,0,.035)";g.fillRect(0,0,W,H);
-    g.globalCompositeOperation="source-over";g.lineWidth=1*dp;
-    for(const p of ps){
-      let a=ang(p.x,p.y),vx=Math.cos(a)*.9*dp,vy=Math.sin(a)*.9*dp;
-      const dx=p.x-mx,dy=p.y-my,d2=dx*dx+dy*dy,R=160*dp;
-      if(d2<R*R){const k=1-Math.sqrt(d2)/R;vx+=(-dy/Math.sqrt(d2+1))*k*2.4*dp+dx/Math.sqrt(d2+1)*k*.8*dp;vy+=(dx/Math.sqrt(d2+1))*k*2.4*dp+dy/Math.sqrt(d2+1)*k*.8*dp;}
-      for(const r of ripples){const ex=p.x-r.x,ey=p.y-r.y,d=Math.hypot(ex,ey),w=Math.abs(d-r.r);if(w<40*dp){const k=(1-w/(40*dp))*r.s;vx+=ex/(d+1)*k*3*dp;vy+=ey/(d+1)*k*3*dp;}}
-      const ox=p.x,oy=p.y;p.x+=vx;p.y+=vy;p.life--;
-      g.strokeStyle=p.hot?"rgba(226,98,43,.55)":"rgba(26,23,20,.2)";
-      g.beginPath();g.moveTo(ox,oy);g.lineTo(p.x,p.y);g.stroke();
-      if(p.life<0||p.x<-10||p.y<-10||p.x>W+10||p.y>H+10)spawn(p);
+  let W=0,H=0,dp=1,lines=[],mx=-1e4,my=-1e4,ex=-1e4,ey=-1e4,dirty=true,amt=0,tgt=0;
+  const ang=(x,y)=>{const s=.0011/dp;return Math.sin(x*s)*1.1+Math.cos(y*s*1.4)*0.9+Math.sin((x-y)*s*.6)*.7;};
+  function build(){
+    dp=Math.min(1.5,devicePixelRatio||1);W=c.width=innerWidth*dp;H=c.height=innerHeight*dp;lines=[];
+    const gap=26*dp;let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    for(let y=-gap;y<H+gap;y+=gap)for(let x=-gap;x<W+gap;x+=gap*2.2){
+      if(rnd()<.45) continue;
+      let px=x+rnd()*gap,py=y+rnd()*gap;const pts=[];
+      for(let i=0;i<70;i++){pts.push(px,py);const a=ang(px,py);px+=Math.cos(a)*6*dp;py+=Math.sin(a)*6*dp;}
+      lines.push({pts,hot:rnd()<.035});
     }
-    for(const r of ripples){r.r+=6*dp;r.s*=.975;} ripples=ripples.filter(r=>r.s>.05);
+    dirty=true;
   }
-  function loop(){if(run&&!still)step();requestAnimationFrame(loop);}
-  addEventListener("resize",size);
-  addEventListener("pointermove",e=>{mx=e.clientX*dp;my=e.clientY*dp;},{passive:true});
-  addEventListener("pointerleave",()=>{mx=my=-1e4;});
-  addEventListener("pointerdown",e=>{ripples.push({x:e.clientX*dp,y:e.clientY*dp,r:0,s:1});if(ripples.length>6)ripples.shift();},{passive:true});
-  document.addEventListener("visibilitychange",()=>{run=!document.hidden;});
-  size();loop();
+  function draw(){
+    g.clearRect(0,0,W,H);g.lineWidth=dp;const R=200*dp,R2=R*R,push=22*dp*amt;
+    for(const l of lines){
+      g.strokeStyle=l.hot?"rgba(226,98,43,.35)":"rgba(26,23,20,.09)";g.beginPath();
+      const p=l.pts;
+      for(let i=0;i<p.length;i+=2){let x=p[i],y=p[i+1];
+        if(push>0){const dx=x-ex,dy=y-ey,d2=dx*dx+dy*dy;if(d2<R2){const d=Math.sqrt(d2)+1,k=(1-d/R);const f=k*k*push;x+=dx/d*f;y+=dy/d*f;}}
+        i?g.lineTo(x,y):g.moveTo(x,y);}
+      g.stroke();
+    }
+  }
+  function loop(){
+    ex+=(mx-ex)*.12;ey+=(my-ey)*.12;amt+=(tgt-amt)*.08;
+    const moving=Math.abs(mx-ex)+Math.abs(my-ey)>.5||Math.abs(tgt-amt)>.005;
+    if(dirty||moving){draw();dirty=false;}
+    requestAnimationFrame(loop);
+  }
+  addEventListener("resize",build);
+  if(!still){
+    addEventListener("pointermove",e=>{mx=e.clientX*dp;my=e.clientY*dp;if(ex<-1e3){ex=mx;ey=my;}tgt=1;},{passive:true});
+    document.addEventListener("pointerleave",()=>{tgt=0;});
+    addEventListener("blur",()=>{tgt=0;});
+  }
+  build();draw();loop();
 })();
