@@ -4,9 +4,9 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
-const THICK = 25, DEPTH = 15, BASE = THICK - DEPTH;      // mm
+const THICK = 23, BASE = 6, DEPTH = THICK - BASE;       // mm: 6 mm of wood stays under the deepest valley
 const HEXK = 1 / Math.cos(Math.PI / 6);                  // hexagon: point to point / flat to flat
-const N = 256;                                           // height samples across the area
+const N = 512;                                           // height samples across the area
 const TERRAIN = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
@@ -28,6 +28,7 @@ const saved = store.get("landscape.last") || {};
 const S = {
   shape: ["circle","square","hex"].includes(saved.shape) ? saved.shape : "circle",
   size: saved.size === 200 ? 200 : 300,
+  accent: isFinite(saved.accent) ? Math.max(0, Math.min(100, saved.accent)) : 50,
   lat: isFinite(saved.lat) ? saved.lat : PLACES[0][1],
   lng: isFinite(saved.lng) ? saved.lng : PLACES[0][2],
   zoom: isFinite(saved.zoom) ? saved.zoom : PLACES[0][3],
@@ -87,7 +88,7 @@ function tile(z, x, y){
 // a square of side L px (at the map's zoom) around the map's centre, as an N x N grid of metres, row 0 north
 async function readArea(){
   const z = map.getZoom(), Lpx = selPx() * HEXK;
-  const zE = Math.max(0, Math.min(15, Math.round(z + Math.log2(380 / Lpx))));
+  const zE = Math.max(0, Math.min(15, Math.round(z + Math.log2(720 / Lpx))));
   const f = Math.pow(2, zE - z), L = Lpx * f, c = map.project(map.getCenter(), zE);
   const x0 = c.x - L/2, y0 = c.y - L/2;
   const tx0 = Math.floor(x0/256), tx1 = Math.floor((x0+L)/256), ty0 = Math.floor(y0/256), ty1 = Math.floor((y0+L)/256);
@@ -112,9 +113,14 @@ async function readArea(){
   const lat = map.getCenter().lat, mPerPx = 40075016.686 * Math.cos(lat*Math.PI/180) / (256 * Math.pow(2, z));
   const across = selPx() * mPerPx;
   // smooth away the steps of data finer than its source (~30 m)
-  const step = across * HEXK / N, r = Math.max(0, Math.min(4, Math.floor(20 / step)));
-  if (r) { blur(H, r); blur(H, r); }
-  return { H, across };
+  const step = across * HEXK / N, r = Math.max(0, Math.min(3, Math.floor(10 / step)));
+  if (r) blur(H, r);
+  // the sea: flat at sea level when there is land in view
+  let top = -Infinity; for (let k = 0; k < H.length; k++) if (H[k] > top) top = H[k];
+  const sea = new Uint8Array(H.length); if (top > 0) for (let k = 0; k < H.length; k++) if (H[k] <= 0) { sea[k] = 1; H[k] = 0; }
+  // the broad shape of the land, to lift the ridges and deepen the valleys against
+  const B = Float32Array.from(H), rb = Math.round(N/22); blur(B, rb); blur(B, rb); blur(B, rb);
+  return { H, B, sea, top, across };
 }
 function blur(H, r){
   const t = new Float32Array(H.length), w = 2*r+1;
@@ -211,9 +217,13 @@ function woodColor(x, y, dim){
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });
 let group = null, area = null;
 // the board: a radial mesh whose outer ring follows the shape exactly, so corners stay sharp
-function buildBoard(){
+function buildBoard(fast){
   if (!area) return;
-  const { H } = area, a = S.size/2, Lmm = S.size*HEXK, NR = 150, NS = 480;
+  const NR = fast ? 120 : 300, NS = fast ? 384 : 960, amt = S.accent/50;
+  const { B, sea } = area, a = S.size/2, Lmm = S.size*HEXK;
+  // accent: the detail of the land, against its broad shape, made stronger
+  const H = new Float32Array(N*N);
+  for (let k = 0; k < H.length; k++) H[k] = sea[k] ? 0 : Math.max(area.top > 0 ? 0 : -1e9, area.H[k] + amt*(area.H[k] - B[k]));
   const hAt = (x, y) => {
     const u = Math.max(0, Math.min(N-1.001, (x/Lmm + 0.5)*(N-1))), v = Math.max(0, Math.min(N-1.001, (0.5 - y/Lmm)*(N-1)));
     const i = Math.floor(u), j = Math.floor(v), fx = u-i, fy = v-j, o = j*N + i;
@@ -224,13 +234,12 @@ function buildBoard(){
     const t = s/NS*2*Math.PI, R = edgeR(t, a), c = Math.cos(t), sn = Math.sin(t);
     for (let r = 1; r <= NR; r++) { const k = 1 + (r-1)*NS + s, rr = R*r/NR; X[k] = rr*c; Y[k] = rr*sn; }
   }
-  // the sea stays flat at sea level when there is land in view
-  let hi = -Infinity, lo = Infinity;
-  for (let k = 0; k < nV; k++) { E[k] = hAt(X[k], Y[k]); if (E[k] > hi) hi = E[k]; }
-  const sea = hi > 0;
-  for (let k = 0; k < nV; k++) { if (sea && E[k] < 0) E[k] = 0; if (E[k] < lo) lo = E[k]; }
+  let hi = -Infinity, lo = Infinity, rhi = -Infinity, rlo = Infinity;
+  for (let k = 0; k < nV; k++) { E[k] = hAt(X[k], Y[k]); if (E[k] > hi) hi = E[k]; if (E[k] < lo) lo = E[k]; }
+  // the real heights, for the text
+  for (let k = 0; k < nV; k += 7) { const u = Math.round((X[k]/Lmm + 0.5)*(N-1)), v = Math.round((0.5 - Y[k]/Lmm)*(N-1)), h = area.H[v*N+u]; if (h > rhi) rhi = h; if (h < rlo) rlo = h; }
   const range = Math.max(hi - lo, 3), zOf = e => BASE + DEPTH*(e - lo)/range;
-  area.hi = hi; area.lo = lo;
+  area.hi = rhi; area.lo = rlo;
 
   // top surface
   const pos = new Float32Array(nV*3), col = new Float32Array(nV*3);
@@ -330,6 +339,11 @@ $("find").addEventListener("submit", async e => {
     $("found").hidden = false; $("found").textContent = "Search isn't available right now. Move the map by hand.";
   } finally { btn.disabled = false; }
 });
+// accent slider, as Woodwave's Funkiness: a quick preview while dragging, the full detail on release
+{ const el = $("goAccent"), paint = () => { el.style.setProperty("--p", el.value + "%"); $("goAccent_o").textContent = el.value + " %"; };
+  el.value = S.accent; paint();
+  el.addEventListener("input", () => { S.accent = +el.value; paint(); buildBoard(true); });
+  el.addEventListener("change", () => { S.accent = +el.value; save(); buildBoard(); }); }
 $("buy").addEventListener("click", () => { $("buyNote").hidden = false; });
 
 /* ---------- boot ---------- */
