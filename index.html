@@ -18,7 +18,6 @@ a.prod:hover{transform:translateY(-4px);box-shadow:0 26px 50px -24px rgba(var(--
 .prod .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .prod .go{font:13px var(--mono);color:var(--muted)}
 a.prod:hover .go{color:var(--signal)}
-.soon{opacity:.85}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:40px}
 .step{padding:26px;border-top:2px solid var(--ink);background:rgba(248,243,234,.7)}
 .step h3{margin-bottom:10px}
@@ -44,7 +43,7 @@ details p{margin-top:10px;color:var(--muted);font-size:16px}
 <canvas id="flow" aria-hidden="true"></canvas>
 <header class="bar">
   <a class="word" href="/">woodsmash</a>
-  <nav class="nav" aria-label="Main"><a href="woodwave/">Woodwave</a><a href="#landscape">Landscape<small>soon</small></a><a href="dayly/">dayly</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
+  <nav class="nav" aria-label="Main"><a href="woodwave/">Woodwave</a><a href="landscape/">Landscape</a><a href="dayly/">dayly</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
 </header>
 <main>
 <div class="wrap hero">
@@ -61,10 +60,10 @@ details p{margin-top:10px;color:var(--muted);font-size:16px}
       <div class="art"><svg id="artWave" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
       <div class="txt"><div class="row"><h3>Woodwave</h3><span class="go">design now →</span></div><p>A wavy relief in a circle, square or hexagon. Press Random until you see yours, then choose how funky it gets.</p></div>
     </a>
-    <div class="prod card soon" id="landscape">
+    <a class="prod card" id="landscape" href="landscape/">
       <div class="art"><svg id="artLand" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
-      <div class="txt"><div class="row"><h3>Landscape</h3><span class="go">coming soon</span></div><p>Pick a place on the map, a mountain, a coastline, your home town, and see its terrain carved into wood before it is made.</p></div>
-    </div>
+      <div class="txt"><div class="row"><h3>Landscape</h3><span class="go">design now →</span></div><p>Pick a place on the map, a mountain, a coastline, your home town, and see its terrain carved into wood before it is made.</p></div>
+    </a>
   </div>
 </div></section>
 
@@ -131,7 +130,7 @@ details p{margin-top:10px;color:var(--muted);font-size:16px}
 <footer><div class="wrap">
   <div class="foot">
     <div><b>woodsmash</b>Reliefs milled into solid wood, designed by you.</div>
-    <div><b>Products</b><a href="woodwave/">Woodwave</a><a href="/#landscape">Landscape (soon)</a><a href="dayly/">dayly</a></div>
+    <div><b>Products</b><a href="woodwave/">Woodwave</a><a href="landscape/">Landscape</a><a href="dayly/">dayly</a></div>
     <div><b>Studio</b><a href="/#about">About</a><a href="/#contact">Contact</a><a href="https://instagram.com/">Instagram <span class="ph">placeholder</span></a></div>
     <div><b>Info</b><a href="privacy/">Privacy</a><a href="/#faq">Shipping and care</a></div>
   </div>
