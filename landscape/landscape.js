@@ -28,7 +28,7 @@ const saved = store.get("landscape.last") || {};
 const S = {
   shape: ["circle","square","hex"].includes(saved.shape) ? saved.shape : "circle",
   size: saved.size === 200 ? 200 : 300,
-  accent: isFinite(saved.accent) ? Math.max(0, Math.min(100, saved.accent)) : 50,
+  accent: isFinite(saved.accent) ? Math.max(0, Math.min(100, saved.accent)) : 70,
   lat: isFinite(saved.lat) ? saved.lat : PLACES[0][1],
   lng: isFinite(saved.lng) ? saved.lng : PLACES[0][2],
   zoom: isFinite(saved.zoom) ? saved.zoom : PLACES[0][3],
@@ -120,8 +120,22 @@ async function readArea(){
   const sea = new Uint8Array(H.length); if (top > 0) for (let k = 0; k < H.length; k++) if (H[k] <= 0) { sea[k] = 1; H[k] = 0; }
   // the broad shape of the land, to lift the ridges and deepen the valleys against
   const B = Float32Array.from(H), rb = Math.round(N/22); blur(B, rb); blur(B, rb); blur(B, rb);
-  return { H, B, sea, top, across };
+  const F = Float32Array.from(H), rf = Math.round(N/110); blur(F, rf); blur(F, rf);
+  // made-up detail: ridged noise, fixed to the ground (it moves with the map), only where the land is steep
+  const D = new Float32Array(N*N), G = new Float32Array(N*N), sc = 48 / L;
+  let gs = [];
+  for (let j = 1; j < N-1; j++) for (let i = 1; i < N-1; i++) { const k = j*N+i; G[k] = Math.hypot(H[k+1]-H[k-1], H[k+N]-H[k-N]); if (!(k % 13)) gs.push(G[k]); }
+  gs.sort((a, b) => a - b); const g90 = gs[Math.floor(gs.length*0.9)] || 1;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const wx = (x0 + L*i/(N-1)) * sc, wy = (y0 + L*j/(N-1)) * sc;
+    let r = 0, f = 1, a = 1, n = 0;
+    for (let o = 0; o < 4; o++) { const v = 1 - Math.abs(2*ridge(wx*f % 4096, wy*f % 4096) - 1); r += a*v*v; n += a; f *= 2.1; a *= 0.5; }
+    const k = j*N+i, w = Math.min(1, G[k]/g90);
+    D[k] = sea[k] ? 0 : (r/n - 0.35) * w;
+  }
+  return { H, B, F, D, sea, top, across };
 }
+const ridge = makeNoise(11);
 function blur(H, r){
   const t = new Float32Array(H.length), w = 2*r+1;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0; for (let k = -r; k <= r; k++) s += H[j*N + Math.max(0, Math.min(N-1, i+k))]; t[j*N+i] = s/w; }
@@ -219,11 +233,15 @@ let group = null, area = null;
 // the board: a radial mesh whose outer ring follows the shape exactly, so corners stay sharp
 function buildBoard(fast){
   if (!area) return;
-  const NR = fast ? 120 : 300, NS = fast ? 384 : 960, amt = S.accent/50;
-  const { B, sea } = area, a = S.size/2, Lmm = S.size*HEXK;
-  // accent: the detail of the land, against its broad shape, made stronger
+  const NR = fast ? 120 : 300, NS = fast ? 384 : 960, ac = S.accent/100;
+  const { B, F, D, sea } = area, a = S.size/2, Lmm = S.size*HEXK;
+  // accent: the land's detail against its broad shape made stronger, at two scales, plus made-up ridges on the slopes
+  let gl = Infinity, gh = -Infinity; for (let k = 0; k < area.H.length; k++) { const h = area.H[k]; if (h < gl) gl = h; if (h > gh) gh = h; }
+  const a1 = 2.2*ac, a2 = 2.5*ac, amp = 0.12*ac*Math.max(gh - gl, 20);
   const H = new Float32Array(N*N);
-  for (let k = 0; k < H.length; k++) H[k] = sea[k] ? 0 : Math.max(area.top > 0 ? 0 : -1e9, area.H[k] + amt*(area.H[k] - B[k]));
+  for (let k = 0; k < H.length; k++) { const h = area.H[k];
+    H[k] = sea[k] ? 0 : Math.max(area.top > 0 ? 0 : -1e9, h + a1*(h - B[k]) + a2*(h - F[k]) + amp*D[k]); }
+  const gamma = 1 + 0.45*ac;    // pointier peaks
   const hAt = (x, y) => {
     const u = Math.max(0, Math.min(N-1.001, (x/Lmm + 0.5)*(N-1))), v = Math.max(0, Math.min(N-1.001, (0.5 - y/Lmm)*(N-1)));
     const i = Math.floor(u), j = Math.floor(v), fx = u-i, fy = v-j, o = j*N + i;
@@ -238,7 +256,13 @@ function buildBoard(fast){
   for (let k = 0; k < nV; k++) { E[k] = hAt(X[k], Y[k]); if (E[k] > hi) hi = E[k]; if (E[k] < lo) lo = E[k]; }
   // the real heights, for the text
   for (let k = 0; k < nV; k += 7) { const u = Math.round((X[k]/Lmm + 0.5)*(N-1)), v = Math.round((0.5 - Y[k]/Lmm)*(N-1)), h = area.H[v*N+u]; if (h > rhi) rhi = h; if (h < rlo) rlo = h; }
-  const range = Math.max(hi - lo, 3), zOf = e => BASE + DEPTH*(e - lo)/range;
+  const range = Math.max(hi - lo, 3);
+  // more contrast: part of the depth is shared out by how much of the area lies at each height,
+  // so one high peak no longer leaves the rest of the land flat
+  const smp = []; for (let k = 0; k < nV; k += 5) smp.push(E[k]); smp.sort((p, q) => p - q);
+  const cdf = e => { let l = 0, h = smp.length - 1; while (l < h) { const m = (l + h) >> 1; if (smp[m] < e) l = m + 1; else h = m; } return l / (smp.length - 1); };
+  const eq = range > 3 ? 0.65*ac : 0;
+  const zOf = e => { const n = (1 - eq)*Math.max(0, (e - lo)/range) + eq*cdf(e); return BASE + DEPTH*Math.pow(n, gamma); };
   area.hi = rhi; area.lo = rlo;
 
   // top surface
